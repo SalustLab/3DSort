@@ -133,7 +133,7 @@ def test_two_titles_on_one_cell_keep_the_first_and_move_the_second(tmp_path):
     (lambda d: d["titles"][0].update(folder=7), "not in the file"),
     (lambda d: d["titles"][0].update(pos=9999), "invalid position"),
     (lambda d: d["titles"][0].update(tid="zz"), "title ID"),
-    (lambda d: d["folders"][0].update(name="x" * 17), "1 to 16 characters"),
+    (lambda d: d["folders"][0].update(name="x" * 17), "longer than 16 characters"),
 ])
 def test_bad_files_are_refused_with_a_reason(tmp_path, change, message):
     api = build_api(mock=True)
@@ -184,3 +184,23 @@ def test_badges_on_the_target_keep_their_cell(tmp_path):
     assert st["layoutImport"]["badgesKept"] == 1
     assert where(st)[title["tid"]][1] != 30
     assert [(b["folder"], b["pos"]) for b in st["badges"]["placed"]] == [(-1, 30)]
+
+
+def test_unnamed_folders_export_import_and_write(tmp_path):
+    """The console lets a folder go unnamed (stored as all NULs)."""
+    source = build_api(mock=True)
+    source.get_state()
+    defs = {**source.staging.state["folder_defs"]}
+    defs[0] = {**defs[0], "name": ""}
+    source._commit("Unnamed", folder_defs=defs)
+    path = export(source, tmp_path)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert "" in [f["name"] for f in data["folders"]]
+    target = build_api(mock=True)
+    st = target.import_layout(str(path))
+    assert "error" not in st, st.get("error")
+    assert st["layoutImport"]["createdFolders"] == ["Unnamed folder"]
+    assert "" in st["folderNames"].values()
+    st = target.write_sd()
+    assert "error" not in st, st.get("error")
+    assert "" in st["folderNames"].values()

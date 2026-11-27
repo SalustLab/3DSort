@@ -125,8 +125,8 @@ def test_folder_name_validation():
     assert ln.folders[0].name == "X" * 16
     with pytest.raises(ValueError):
         ln.set_folder_name(0, "X" * 17)
-    with pytest.raises(ValueError):
-        ln.set_folder_name(0, "")
+    ln.set_folder_name(0, "")  # unnamed folders exist on real consoles
+    assert ln.folders[0].name == ""
 
 
 def test_create_folder_picks_lowest_free_fid():

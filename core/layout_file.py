@@ -26,7 +26,8 @@ LAYOUT_KEYS = ("game_pos", "folders", "nand_pos", "nand_folder", "folder_defs", 
 
 
 def _name_ok(name):
-    return isinstance(name, str) and 0 < len(name.encode("utf-16-le")) <= 0x20
+    # Empty is allowed: the console lets a folder go unnamed.
+    return isinstance(name, str) and len(name.encode("utf-16-le")) <= 0x20
 
 
 def build(st, names, region=None, exported=None) -> dict:
@@ -74,12 +75,12 @@ def parse(data) -> dict:
     out_folders = []
     for i, f in enumerate(folders):
         if not isinstance(f, dict) or not _name_ok(f.get("name")):
-            raise ValueError(f"Folder {i + 1} in the file needs a name of 1 to 16 characters.")
+            raise ValueError(f"Folder {i + 1} in the file has a name longer than 16 characters.")
         if type(f.get("pos")) is not int or not 0 <= f["pos"] < layout.HOME_CAPACITY:
-            raise ValueError(f"Folder {f['name']} in the file has an invalid position.")
+            raise ValueError(f"Folder {f['name'] or i + 1} in the file has an invalid position.")
         rows = f.get("rows", 2)
         if type(rows) is not int or not 1 <= rows <= MAX_FOLDER_ROWS:
-            raise ValueError(f"Folder {f['name']} in the file has an invalid row count.")
+            raise ValueError(f"Folder {f['name'] or i + 1} in the file has an invalid row count.")
         out_folders.append({"name": f["name"], "pos": f["pos"], "rows": rows})
     out_titles = []
     for i, t in enumerate(titles):
@@ -135,7 +136,7 @@ def plan(st, data, unknown, names) -> tuple[dict, dict]:
                 raise ValueError("No free folder slot left for the folders in this file (60 in use).")
             fid = free_ids.pop(0)
             defs[fid] = {"name": f["name"], "pos": None}
-            created.append(f["name"])
+            created.append(f["name"] or "Unnamed folder")
         defs[fid]["rows"] = f["rows"]
         fmap[i] = fid
 
@@ -152,7 +153,7 @@ def plan(st, data, unknown, names) -> tuple[dict, dict]:
         if kind == "n":
             return names.get(st["nand_tids"][n]) or f"{st['nand_tids'][n]:016x}"
         if kind == "f":
-            return defs[n]["name"]
+            return defs[n]["name"] or "Unnamed folder"
         return "Game Card"
 
     def set_pos(key, container, pos):
