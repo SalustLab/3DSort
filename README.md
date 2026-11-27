@@ -42,6 +42,9 @@ for Linux. No installer, no Python.
   slot. Drop one tile on another to swap them, or on an empty cell to move it
 - Select many titles at once (Shift-click a range, Ctrl-click or Cmd-click to
   add) and move them together onto a title, an empty cell or a folder
+- Export your layout to a file and import it on another console (SYNC tab).
+  Titles are matched by title ID, folders by name; anything that can't land
+  on its exact cell is listed, and nothing is written until WRITE
 - Sort globally or inside an individual folder: A to Z, Z to A or by release date, DSiWare and NDS forwarders included
 - Build reusable sorting presets in **RULES**: prioritize internal title, offline
   commercial title, and release date with independent directions. Apply globally

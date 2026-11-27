@@ -127,6 +127,30 @@ let presetLibrary = { presets: [], warning: null };
 let ruleDraft = null, ruleSaved = null, ruleError = "";
 const criterionLabels = { internal_title: "Internal title", official_title: "Official title", release_date: "Release date" };
 function rulesDirty() { return JSON.stringify(ruleDraft) !== JSON.stringify(ruleSaved); }
+// What a layout file import could not reproduce exactly. Every list is shown
+// in full: a title quietly landing somewhere else is what this report is for.
+function layoutImportReport(rep) {
+  const m = document.getElementById("modal"), close = () => (m.innerHTML = "");
+  const list = (title, names, note) => names.length ? `<div style="font-size:12.5px;line-height:1.5">
+      <b>${esc(title)} (${names.length})</b>${note ? ` <span style="color:var(--mut)">· ${esc(note)}</span>` : ""}
+      <div style="color:var(--mut2);max-height:96px;overflow:auto">${names.map(esc).join(", ")}</div></div>` : "";
+  const exact = !rep.moved.length && !rep.notInFile.length;
+  m.innerHTML = `<div class="modal-bg" id="modalBg"><div class="modal" id="layoutImportReport">
+    <h2 style="margin:0">Layout imported</h2>
+    <div class="hint" style="font-size:12.5px;line-height:1.5">${rep.titles} titles and ${rep.folders} folders in the file.
+      ${exact ? `Every ${rep.missing.length ? "installed " : ""}title is on its original cell.` : "Most titles are on their original cell. Check the ones below."}
+      The changes are staged: review them in GRID, then WRITE. Undo reverts the whole import.</div>
+    ${list("Folders created", rep.createdFolders)}
+    ${list("Not installed on this console", rep.missing, "skipped")}
+    ${list("Moved to the next free cell", rep.moved, "their cell was taken by a badge or an unknown item")}
+    ${list("Not in the file", rep.notInFile, "kept, after everything else")}
+    ${rep.badgesKept ? `<div style="font-size:12px;color:var(--mut)">${rep.badgesKept} badge cells kept where they are: layout files do not carry badges.</div>` : ""}
+    <div style="display:flex;justify-content:flex-end"><div class="btn primary" id="layoutReportOk" style="padding:9px 18px;font-size:12.5px;border-radius:9px">OK</div></div>
+  </div></div>`;
+  document.getElementById("layoutReportOk").onclick = close;
+  document.getElementById("modalBg").onclick = e => { if (e.target.id === "modalBg") close(); };
+}
+
 // Same markup and behavior as the folder/compact confirmations (Cancel, primary action, click outside closes).
 function confirmModal(title, text, okLabel, onOk) {
   const m = document.getElementById("modal"), close = () => (m.innerHTML = "");
@@ -583,6 +607,10 @@ function syncScreen() {
       ${S.launcherError ? `<div style="display:flex;gap:8px;background:#fde8ec;border:1px solid var(--red);border-radius:10px;padding:10px 12px;font-size:11.5px;font-weight:700;color:var(--red);line-height:1.45"><span class="dot">!</span> ${esc(S.launcherError)}</div>` : ""}
       <div class="btn" id="importBtn">⇣ Import layout from SD</div>
       <div class="btn" id="backupBtn">⛉ Back up current layout</div>
+      <div style="display:flex;gap:8px">
+        <div class="btn" id="exportLayoutBtn" style="flex:1" title="Save the layout on screen to a file, to rebuild it on another console">⇪ Export to file</div>
+        <div class="btn" id="importLayoutBtn" style="flex:1" title="Rebuild a layout from a file on this card. Staged: nothing is written until WRITE">⇣ Import from file</div>
+      </div>
       <div class="btn primary" id="writeBtn2">${n ? `WRITE ${n} STAGED CHANGE${n === 1 ? "" : "S"} ▸` : "NOTHING STAGED"}</div>
       <div style="display:flex;gap:8px;background:#eef7e2;border:1px solid #b7d894;border-radius:10px;padding:10px 12px;font-size:11.5px;font-weight:700;color:#3d6b12;line-height:1.45">
         <span class="dot">✓</span> ${esc(GM9_SCRIPT_ON_CARD)}
@@ -779,6 +807,14 @@ function bind() {
   };
   if ($("importBtn")) $("importBtn").onclick = async () => { if (await refresh("import_sd")) toast("Layout imported from SD"); };
   if ($("backupBtn")) $("backupBtn").onclick = async () => { if (await refresh("backup_manual")) toast("Backup saved"); };
+  if ($("exportLayoutBtn")) $("exportLayoutBtn").onclick = async () => {
+    const r = await refresh("export_layout");
+    if (r && r.layoutExported) toast(`Layout saved: ${r.layoutExported.path}`);
+  };
+  if ($("importLayoutBtn")) $("importLayoutBtn").onclick = async () => {
+    const r = await refresh("import_layout");
+    if (r && r.layoutImport) layoutImportReport(r.layoutImport);
+  };
   // reuses the wizard screen rather than duplicating it as a modal, so the
   // choice is presented in exactly one place
   if ($("changeRegionBtn")) $("changeRegionBtn").onclick = () => {

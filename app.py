@@ -29,7 +29,7 @@ from core.sdcard import (NAND_SAVE_IDS, SAVE3DS_NAME, Console, Save3ds,
 from core.store import Backups, Staging
 from core import titledates, titlenames
 from core.sort_presets import Presets, validate as validate_sort_preset
-from core import badges, layout
+from core import badges, layout, layout_file
 from core.layout_api import LayoutApi
 from core.write_api import WriteApi
 
@@ -1007,6 +1007,95 @@ class Api(LayoutApi, WriteApi):
             return {"error": f"Could not move backups: {e}"}
         self._save_settings()
         return self.get_state()
+
+    # ---- layout files (move a layout between consoles) --------------------
+    def export_layout(self, path=None):
+        """Saves the layout on screen (staged changes included) to a layout
+        file. Without `path` the user picks where; cancelling changes nothing."""
+        if self.staging is None:
+            r = self.import_sd()
+            if "error" in r:
+                return r
+        st = self.staging.state
+        if not st.get("folders_known"):
+            return {"error": "Folders are unknown without the HOME menu system save. "
+                             "Run 3DSort_dump in GodMode9, then Import from SD."}
+        data = layout_file.build(st, self._names,
+                                 region=self.console.region if self.console else None,
+                                 exported=time.strftime("%Y-%m-%d %H:%M:%S"))
+        if path is None:
+            name = time.strftime("3DSort-layout-%Y-%m-%d.json")
+            path = pick_file_native(save=True, initial=str(Path.home()), filename=name)
+            if not path:
+                return self.get_state()
+        try:
+            Path(path).write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n",
+                                  encoding="utf-8")
+        except OSError as e:
+            return {"error": f"Could not save the layout file: {e}"}
+        return {**self.get_state(), "layoutExported": {
+            "path": str(path), "titles": len(data["titles"]), "folders": len(data["folders"])}}
+
+    def import_layout(self, path=None):
+        """Stages the layout from a layout file on this card, as one undoable
+        change. Nothing is written until WRITE. Without `path` the user picks
+        the file; cancelling changes nothing."""
+        if self.staging is None:
+            r = self.import_sd()
+            if "error" in r:
+                return r
+        if not self._launcher_writable:
+            return {"error": "Importing a layout moves folders and system apps too. "
+                             "Run 3DSort_dump in GodMode9, then Import from SD."}
+        if path is None:
+            path = pick_file_native(save=False, initial=str(Path.home()))
+            if not path:
+                return self.get_state()
+        try:
+            data = json.loads(Path(path).read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, ValueError):
+            return {"error": "Could not read that file as a 3DSort layout file."}
+        try:
+            changes, report = layout_file.plan(self.staging.state, data,
+                                               self._unknown_holes, self._names)
+            state = self._commit(f"Imported layout from {Path(path).name}", **changes)
+        except ValueError as e:
+            return {"error": str(e)}
+        return {**state, "layoutImport": report}
+
+
+def pick_file_native(save: bool, initial: str, filename: str = "") -> str | None:
+    """Native open/save dialog for layout files, like pick_folder_native."""
+    try:
+        import webview
+        if webview.windows:
+            kind = webview.SAVE_DIALOG if save else webview.OPEN_DIALOG
+            r = webview.windows[0].create_file_dialog(
+                kind, directory=initial, save_filename=filename,
+                file_types=("3DSort layout (*.json)", "All files (*.*)"))
+            if isinstance(r, str):
+                return r or None
+            return r[0] if r else None
+    except Exception:
+        pass
+    try:
+        import tkinter as tk
+        from tkinter import filedialog
+        root = tk.Tk()
+        root.withdraw()
+        root.attributes("-topmost", True)
+        types = [("3DSort layout", "*.json"), ("All files", "*")]
+        if save:
+            path = filedialog.asksaveasfilename(initialdir=initial, initialfile=filename,
+                                                defaultextension=".json", filetypes=types,
+                                                title="3DSort - Export layout")
+        else:
+            path = filedialog.askopenfilename(initialdir=initial, filetypes=types,
+                                              title="3DSort - Import layout")
+        root.destroy()
+        return path or None
+    except Exception:
+        return None
 
 
 def pick_folder_native(initial: str) -> str | None:
