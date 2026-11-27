@@ -449,3 +449,20 @@ def test_backup_includes_launcher_and_restore_stages_it():
     assert st["staged"][-1].startswith("Restored backup")
     assert st["launcherDirty"] is True  # restoring the old layout requires a new write
     assert positions(st) == before
+
+
+def test_new_folder_written_with_members_gets_no_baptism_number():
+    # See the note in write_api: suspected cause of new folders being emptied by
+    # a real console (2026-11-27). Empty new folders keep the number (gate 0B).
+    api = build_api(mock=True)
+    st = api.get_state()
+    api.folder_create("Filled")   # fid 1
+    api.folder_create("Empty")    # fid 2
+    game = next(i for i in st["items"] if i["folder"] == -1)
+    api.set_folder(game["key"], 1, 0)
+    api.write_sd()
+    sd_out = (api.workdir / "extract" / "user" / "SaveData.dat").read_bytes()
+    assert struct.unpack_from("<I", sd_out, OFF_FOLDER_NUM + 1 * 4)[0] == 0
+    assert struct.unpack_from("<I", sd_out, OFF_FOLDER_NUM + 2 * 4)[0] == 3
+    payload = Path(api.sd_root) / "3DSort" / "homemenu_save_new.bin"
+    assert Launcher(payload.read_bytes()).next_folder_number == 4
