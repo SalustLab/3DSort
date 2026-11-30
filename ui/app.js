@@ -608,8 +608,8 @@ function syncScreen() {
       <div class="btn" id="importBtn">⇣ Import layout from SD</div>
       <div class="btn" id="backupBtn">⛉ Back up current layout</div>
       <div style="display:flex;gap:8px">
-        <div class="btn" id="exportLayoutBtn" style="flex:1" title="Save the layout on screen to a file, to rebuild it on another console">⇪ Export to file</div>
-        <div class="btn" id="importLayoutBtn" style="flex:1" title="Rebuild a layout from a file on this card. Staged: nothing is written until WRITE">⇣ Import from file</div>
+        <div class="btn" id="exportLayoutBtn" style="flex:1" title="Save the layout on screen to a file, to rebuild it on another console">⇪ ${BTN_EXPORT_FILE}</div>
+        <div class="btn" id="importLayoutBtn" style="flex:1" title="Rebuild a layout from a file on this card. Staged: nothing is written until WRITE">⇣ ${BTN_IMPORT_FILE}</div>
       </div>
       <div class="btn primary" id="writeBtn2">${n ? `WRITE ${n} STAGED CHANGE${n === 1 ? "" : "S"} ▸` : "NOTHING STAGED"}</div>
       <div style="display:flex;gap:8px;background:#eef7e2;border:1px solid #b7d894;border-radius:10px;padding:10px 12px;font-size:11.5px;font-weight:700;color:#3d6b12;line-height:1.45">
@@ -633,7 +633,7 @@ function syncScreen() {
         <div style="display:flex;gap:10px">
           <div class="btn primary" id="verifyInjectBtn" style="padding:8px 16px;font-size:12.5px;border-radius:9px">${esc(BTN_VERIFY_INJECT)}</div>
           <div class="btn" id="confirmInjectBtn" style="padding:8px 16px;font-size:12.5px;border-radius:9px" title="Skip verification. Only if you are sure the script ran">Mark as done</div>
-          <div class="btn" id="cancelInjectBtn" style="padding:8px 16px;font-size:12.5px;border-radius:9px;margin-left:auto" title="Discard the pending system changes">Cancel inject</div>
+          <div class="btn" id="cancelInjectBtn" style="padding:8px 16px;font-size:12.5px;border-radius:9px;margin-left:auto" title="Discard the pending system changes">${BTN_CANCEL_INJECT}</div>
         </div>
       </div>` : ""}
       <div style="font-weight:900;font-size:17px;margin-bottom:4px">History</div>
@@ -650,6 +650,9 @@ function syncScreen() {
 const VERSION = "v1.4.0";
 
 const BTN_IMPORT = "Import layout from SD";
+const BTN_EXPORT_FILE = "Export to file";
+const BTN_IMPORT_FILE = "Import from file";
+const BTN_CANCEL_INJECT = "Cancel inject";
 const BTN_VERIFY_INJECT = "Verify";
 const BTN_WIZ_VERIFY = "I RAN IT, VERIFY";
 
@@ -676,6 +679,19 @@ const INSTRUCTION_PAGES = [
     body: `<b>movable.sed does not match this SD card</b>: if this console has never used this card, boot the HOME menu once with the card inserted so the console creates its data folder, then press ${BTN_IMPORT} on the SYNC tab. Otherwise the keys are from an older console state: run 3DSort_dump again and import.<br><br><b>The system apps are not draggable</b>: the card has no HOME menu save dumped for this console yet. Run 3DSort_dump on the console it belongs to, then press ${BTN_IMPORT} on the SYNC tab.<br><br><b>The inject aborted</b>: nothing was harmed. Run 3DSort_dump again, press ${BTN_IMPORT} on the SYNC tab, redo the system changes (or restore the auto backup from the SYNC tab) and write again.<br><br><b>A title still looks gift wrapped</b>: that is console side state. Open it once and it goes away.` },
 ];
 
+// INSTRUCTIONS tab only: the setup guide above is about the first dump.
+const LAYOUT_TRANSFER_PAGE = { title: "Copying a layout to another console",
+  body: `Both consoles need custom firmware and GodMode9. Open each card in 3DSort once first, so the scripts are on it.<br><br>
+    1. On the new console, install the games and NDS forwarders you want placed. The import only arranges what is installed. You can install more later and import again.<br>
+    2. On the old console, run 3DSort_dump. Put its card in the PC, press ${BTN_IMPORT}, then ${BTN_EXPORT_FILE} on the SYNC tab.<br>
+    3. On the new console, run 3DSort_dump and power off. From here until step 6 is done, do not boot its HOME menu.<br>
+    4. Put the new console's card in the PC, press ${BTN_IMPORT}, then ${BTN_IMPORT_FILE}, and pick the file. Read the report.<br>
+    5. Check the layout in GRID, then press WRITE.<br>
+    6. If the SYNC tab shows a pending inject, run 3DSort_inject on the new console. Otherwise there is nothing to inject.<br>
+    7. Boot the HOME menu and check the folders. If a new folder is empty, repeat steps 3 to 6 with the same file: the folder exists now, so only its titles have to move.<br><br>
+    <b>The inject stops at line 7, sha does not match</b>: usually the HOME menu booted after the dump. Nothing was written to the NAND. Run 3DSort_dump again, press ${BTN_CANCEL_INJECT} on the SYNC tab, then repeat from step 4.<br><br>
+    <b>What is not copied</b>: badges, themes, save data and the games themselves. Badges already placed on the new console keep their cells.` };
+
 const insCard = (title, body) => `<div class="card" style="display:flex;flex-direction:column;gap:7px">
   <div style="font-weight:900;font-size:14px">${title}</div>
   <div style="font-size:12.5px;font-weight:700;color:#7a6a58;line-height:1.6">${body}</div>
@@ -686,6 +702,7 @@ function instructionsScreen() {
     <div style="font-weight:900;font-size:17px">Instructions</div>
     <div style="font-size:12.5px;color:var(--mut);font-weight:600;margin-bottom:6px">how to get the console data in and out. Keep this tab for reference</div>
     ${INSTRUCTION_PAGES.map(p => insCard(p.title, p.body)).join("")}
+    ${insCard(LAYOUT_TRANSFER_PAGE.title, LAYOUT_TRANSFER_PAGE.body)}
   </div>`;
 }
 

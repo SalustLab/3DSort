@@ -44,7 +44,8 @@ for Linux. No installer, no Python.
   add) and move them together onto a title, an empty cell or a folder
 - Export your layout to a file and import it on another console (SYNC tab).
   Titles are matched by title ID, folders by name; anything that can't land
-  on its exact cell is listed, and nothing is written until WRITE
+  on its exact cell is listed, and nothing is written until WRITE.
+  [How to](#copying-a-layout-to-another-console)
 - Sort globally or inside an individual folder: A to Z, Z to A or by release date, DSiWare and NDS forwarders included
 - Build reusable sorting presets in **RULES**: prioritize internal title, offline
   commercial title, and release date with independent directions. Apply globally
@@ -90,6 +91,34 @@ rather than write anything inconsistent.
 
 An interrupted write (card pulled, power cut) shows up in SYNC, where you can
 complete it or restore the backup.
+
+## Copying a layout to another console
+
+Both consoles need custom firmware and GodMode9. Open each card in 3DSort once
+first, so the scripts are on it.
+
+1. **New console:** install the games and NDS forwarders you want placed. The
+   import only arranges what is installed. You can install more later and
+   import again.
+2. **Old console:** run `3DSort_dump`. Put its card in the PC, press **Import
+   layout from SD**, then **Export to file** in SYNC.
+3. **New console:** run `3DSort_dump` and power off. From here until step 6 is
+   done, do not boot its HOME menu.
+4. **PC:** put the new console's card in, press **Import layout from SD**, then
+   **Import from file**, and pick the file. Read the report.
+5. Check the layout in GRID, then press **WRITE**.
+6. If SYNC shows a pending inject, run `3DSort_inject` on the new console.
+   Otherwise there is nothing to inject.
+7. Boot the HOME menu and check the folders. If a new folder is empty, repeat
+   steps 3 to 6 with the same file: the folder exists now, so only its titles
+   have to move.
+
+If the inject stops at line 7 (sha does not match), the HOME menu usually booted
+after the dump. Nothing was written to the NAND: run `3DSort_dump` again, press
+**Cancel inject** in SYNC, then repeat from step 4.
+
+Badges, themes, save data and the games themselves are not copied. Badges
+already placed on the new console keep their cells.
 
 ## Troubleshooting
 

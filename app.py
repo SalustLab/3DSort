@@ -1019,7 +1019,7 @@ class Api(LayoutApi, WriteApi):
         st = self.staging.state
         if not st.get("folders_known"):
             return {"error": "Folders are unknown without the HOME menu system save. "
-                             "Run 3DSort_dump in GodMode9, then Import from SD."}
+                             "Run 3DSort_dump in GodMode9, then press Import layout from SD."}
         data = layout_file.build(st, self._names,
                                  region=self.console.region if self.console else None,
                                  exported=time.strftime("%Y-%m-%d %H:%M:%S"))
@@ -1046,7 +1046,7 @@ class Api(LayoutApi, WriteApi):
                 return r
         if not self._launcher_writable:
             return {"error": "Importing a layout moves folders and system apps too. "
-                             "Run 3DSort_dump in GodMode9, then Import from SD."}
+                             "Run 3DSort_dump in GodMode9, then press Import layout from SD."}
         if path is None:
             path = pick_file_native(save=False, initial=str(Path.home()))
             if not path:
