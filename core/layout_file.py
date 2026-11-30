@@ -27,7 +27,7 @@ LAYOUT_KEYS = ("game_pos", "folders", "nand_pos", "nand_folder", "folder_defs", 
 
 def _name_ok(name):
     # Empty is allowed: the console lets a folder go unnamed.
-    return isinstance(name, str) and len(name.encode("utf-16-le")) <= 0x20
+    return len(name.encode("utf-16-le")) <= 0x20
 
 
 def build(st, names, region=None, exported=None) -> dict:
@@ -74,7 +74,9 @@ def parse(data) -> dict:
         raise ValueError("This layout file has more than 60 folders.")
     out_folders = []
     for i, f in enumerate(folders):
-        if not isinstance(f, dict) or not _name_ok(f.get("name")):
+        if not isinstance(f, dict) or not isinstance(f.get("name"), str):
+            raise ValueError(f"Folder {i + 1} in the file has no valid name.")
+        if not _name_ok(f["name"]):
             raise ValueError(f"Folder {i + 1} in the file has a name longer than 16 characters.")
         if type(f.get("pos")) is not int or not 0 <= f["pos"] < layout.HOME_CAPACITY:
             raise ValueError(f"Folder {f['name'] or i + 1} in the file has an invalid position.")
@@ -115,8 +117,9 @@ def plan(st, data, unknown, names) -> tuple[dict, dict]:
     cell when that cell is free; badges and unknown cells on the target stay
     reserved, so a title whose cell is taken goes to the first free cell of the
     same container instead. Titles on this console that the file does not
-    mention keep their container and fill free cells after everything else, so
-    nothing is ever dropped."""
+    mention keep their container and take its first free cells once the file's
+    titles are placed, so nothing is ever dropped. A title ID listed more often
+    than it is installed uses its first entries; the extra ones are ignored."""
     data = parse(data)
     new = copy.deepcopy({k: st[k] for k in LAYOUT_KEYS})
     defs = new["folder_defs"]
@@ -186,15 +189,17 @@ def plan(st, data, unknown, names) -> tuple[dict, dict]:
         by_tid.setdefault(tid, []).append(("n", slot))
     missing = []
     for t in data["titles"]:
-        if not by_tid.get(t["tid"]):
+        if t["tid"] not in by_tid:
             missing.append(t["name"] or f"{t['tid']:016x}")
+            continue
+        if not by_tid[t["tid"]]:
             continue
         container = -1 if t["folder"] is None else fmap[t["folder"]]
         put(by_tid[t["tid"]].pop(0), container, t["pos"])
     if data["gameCard"] is not None and st["cart_pos"] is not None:
         put(("cart", None), -1, data["gameCard"]["pos"])
 
-    # Not in the file: stay in their container, after everything the file placed.
+    # Not in the file: stay in their container, on the first cells the file left free.
     current = layout.entities(st)
     rest = sorted((k for k in current if k[0] in ("g", "n", "f", "cart") and k not in placed),
                   key=lambda k: current[k])

@@ -4,10 +4,12 @@ Two mocks stand in for two consoles. Slots differ between real consoles, so
 every comparison here goes through title IDs and folder names, like the file.
 """
 import json
+import sys
+from types import SimpleNamespace
 
 import pytest
 
-from app import build_api
+from app import build_api, pick_file_native
 from core import layout, layout_file
 
 SETTINGS = "n:0"   # System Settings, home pos 0
@@ -127,6 +129,50 @@ def test_two_titles_on_one_cell_keep_the_first_and_move_the_second(tmp_path):
     assert layout.issues(target.staging.state, target._unknown_holes) == []
 
 
+def test_a_title_listed_twice_but_installed_once_is_not_reported_missing(tmp_path):
+    path = export(build_api(mock=True), tmp_path)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    title = next(t for t in data["titles"] if t["folder"] is None and t["pos"] > 3)
+    data["titles"].append({**title, "pos": 200})
+    path.write_text(json.dumps(data), encoding="utf-8")
+    st = build_api(mock=True).import_layout(str(path))
+    assert st["layoutImport"]["missing"] == []
+    assert where(st)[title["tid"]] == (None, title["pos"])   # the first entry wins
+
+
+def test_a_title_not_in_the_file_takes_the_first_free_cell(tmp_path):
+    path = export(build_api(mock=True), tmp_path)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    home = [t for t in data["titles"] if t["folder"] is None and t["pos"] > 3]
+    data["titles"].remove(home[0])
+    path.write_text(json.dumps(data), encoding="utf-8")
+    taken = {t["pos"] for t in data["titles"] if t["folder"] is None}
+    taken |= {f["pos"] for f in data["folders"]} | {data["gameCard"]["pos"]}
+    st = build_api(mock=True).import_layout(str(path))
+    first_free = next(p for p in range(layout.HOME_CAPACITY) if p not in taken)
+    assert where(st)[home[0]["tid"]] == (None, first_free)
+    assert first_free < max(taken)   # a gap, not the end of the grid
+
+
+@pytest.mark.parametrize("typed, existing, want", [
+    ("mine", [], "mine.json"),
+    ("mine.JSON", [], "mine.JSON"),
+    ("v1.2", [], "v1.2.json"),
+    ("mine", ["mine.json"], "mine (2).json"),
+    ("mine.json", ["mine.json"], "mine.json"),   # the dialog asked about this one
+])
+@pytest.mark.parametrize("as_list", [True, False])
+def test_save_dialog_names_get_a_json_extension(tmp_path, monkeypatch, typed, existing, want, as_list):
+    for name in existing:
+        (tmp_path / name).write_text("x")
+    picked = str(tmp_path / typed)
+    window = SimpleNamespace(create_file_dialog=lambda *a, **k: [picked] if as_list else picked)
+    monkeypatch.setitem(sys.modules, "webview", SimpleNamespace(
+        windows=[window], SAVE_DIALOG=1, OPEN_DIALOG=2))
+    assert pick_file_native(save=True, initial=str(tmp_path)) == str(tmp_path / want)
+    assert pick_file_native(save=False, initial=str(tmp_path)) == picked
+
+
 @pytest.mark.parametrize("change, message", [
     (lambda d: d.update(format="something-else"), "not a 3DSort layout"),
     (lambda d: d.update(version=99), "newer 3DSort"),
@@ -134,6 +180,8 @@ def test_two_titles_on_one_cell_keep_the_first_and_move_the_second(tmp_path):
     (lambda d: d["titles"][0].update(pos=9999), "invalid position"),
     (lambda d: d["titles"][0].update(tid="zz"), "title ID"),
     (lambda d: d["folders"][0].update(name="x" * 17), "longer than 16 characters"),
+    (lambda d: d["folders"][0].update(name=7), "no valid name"),
+    (lambda d: d["folders"][0].pop("name"), "no valid name"),
 ])
 def test_bad_files_are_refused_with_a_reason(tmp_path, change, message):
     api = build_api(mock=True)

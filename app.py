@@ -1064,6 +1064,17 @@ class Api(LayoutApi, WriteApi):
         return {**state, "layoutImport": report}
 
 
+def with_json_extension(path: str) -> str:
+    """`path` ending in .json. The save dialog only asked about replacing the
+    name as typed, so an added extension never lands on an existing file."""
+    if path.lower().endswith(".json"):
+        return path
+    out, n = path + ".json", 2
+    while Path(out).exists():
+        out, n = f"{path} ({n}).json", n + 1
+    return out
+
+
 def pick_file_native(save: bool, initial: str, filename: str = "") -> str | None:
     """Native open/save dialog for layout files, like pick_folder_native."""
     try:
@@ -1073,9 +1084,10 @@ def pick_file_native(save: bool, initial: str, filename: str = "") -> str | None
             r = webview.windows[0].create_file_dialog(
                 kind, directory=initial, save_filename=filename,
                 file_types=("3DSort layout (*.json)", "All files (*.*)"))
-            if isinstance(r, str):
-                return r or None
-            return r[0] if r else None
+            path = r if isinstance(r, str) else r[0] if r else None
+            if not path:
+                return None
+            return with_json_extension(path) if save else path
     except Exception:
         pass
     try:

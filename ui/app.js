@@ -143,7 +143,7 @@ function layoutImportReport(rep) {
     ${list("Folders created", rep.createdFolders)}
     ${list("Not installed on this console", rep.missing, "skipped")}
     ${list("Moved to the next free cell", rep.moved, "their cell was taken by a badge or an unknown item")}
-    ${list("Not in the file", rep.notInFile, "kept, after everything else")}
+    ${list("Not in the file", rep.notInFile, "kept, in the first free cells")}
     ${rep.badgesKept ? `<div style="font-size:12px;color:var(--mut)">${rep.badgesKept} badge cells kept where they are: layout files do not carry badges.</div>` : ""}
     <div style="display:flex;justify-content:flex-end"><div class="btn primary" id="layoutReportOk" style="padding:9px 18px;font-size:12.5px;border-radius:9px">OK</div></div>
   </div></div>`;
