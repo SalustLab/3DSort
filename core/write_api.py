@@ -145,16 +145,9 @@ class WriteApi:
         sd.set_all_status(0)
         new_fids = sorted(set(st["folder_defs"]) - set(self._launcher_baseline["folder_defs"]))
         if new_fids and self._launcher_raw:
-            # One EUR console (2026-11-27, layout import): the five folders created
-            # with members already inside, numbered 19..23, came back empty after
-            # boot with their members on the home grid and the numbers zeroed. The
-            # folders that already existed had number 0 and kept their members.
-            # The number is the suspected cause, not proven: 0 for a new folder
-            # with members still needs a console test. Empty ones are unchanged.
             n0 = Launcher(self._launcher_raw).next_folder_number
-            filled = set(st["folders"].values()) | set(st["nand_folder"].values())
             for i, fid in enumerate(new_fids):
-                sd.set_folder_number(fid, 0 if fid in filled else n0 + i)
+                sd.set_folder_number(fid, n0 + i)
         (desired / "user" / "SaveData.dat").write_bytes(sd.serialize())
         (desired / "boss").mkdir(exist_ok=True)
         # Build the complete NAND payload before any SD import.
