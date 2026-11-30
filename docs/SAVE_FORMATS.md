@@ -30,7 +30,8 @@ is 0x2558. Known arrays: tids @0x8, positions @0xD9A, folders @0x106A;
 folder positions @0x11DC, rows @0x1434, names @0x1560 (0x22 bytes each).
 Game Card position is u16 @0x2. Folder counter is u32 @0xD80 with mirror
 @0xD85. Preserve unknown tail and volatile state. Folder names permit 16
-UTF-16 units plus terminator. Definitions belong to Launcher, not SaveData.
+UTF-16 units plus terminator; an empty name (unnamed folder) is valid.
+Definitions belong to Launcher, not SaveData.
 
 Cache.dat has an 8-byte header and 16-byte records indexing CacheD.dat.
 CacheD entries are 0x36C0-byte SMDH records, or TWL headers with NDS banner
