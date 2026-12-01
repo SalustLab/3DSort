@@ -9,9 +9,10 @@ and edited on the PC via save3ds --nandsave (core/sdcard.py).
 Same strategy as savedata.SaveData: the WHOLE buffer is preserved and only the
 known arrays are rewritten. Byte-identical round-trip by construction.
 Undocumented regions contain live data (cursor/UI at 0xB51-0xB5E,
-statistics at 0x1D58+) - never touch them. One decoded exception from gate 0B
-(2026-08-14): the "next folder number" counter (u32 @0xD80 + mirror byte
-@0xD85), maintained by set_next_folder_number.
+statistics further down the tail) - never touch them. Decoded exceptions: the
+"next folder number" counter (u32 @0xD80 + mirror byte @0xD85, gate 0B
+2026-08-14) and the per-folder numbers (u32[60] @0x1D58, 2026-11-30), maintained
+by set_next_folder_number and set_folder_number.
 """
 import struct
 from dataclasses import dataclass
@@ -26,6 +27,7 @@ OFF_FOLDER_ROWS = 0x1434  # u8[60]
 OFF_FOLDER_NAME = 0x1560  # 60 x 0x22 bytes UTF-16LE (16 units + guaranteed NUL)
 OFF_NEXT_FOLDER_NUM = 0xD80         # u32: next folder baptism number (gate 0B)
 OFF_NEXT_FOLDER_NUM_MIRROR = 0xD85  # u8: mirror of the counter (low byte)
+OFF_FOLDER_NUM = 0x1D58   # u32[60] fid-indexed: folder number, same value as SaveData @0x12C8
 SLOTS = 360
 FOLDERS = 60
 EMPTY_TIDS = (0, 0xFFFFFFFFFFFFFFFF)
@@ -123,6 +125,11 @@ class Launcher:
         # we mirror the low byte (observed real values are small)
         struct.pack_into("<I", self._buf, OFF_NEXT_FOLDER_NUM, n)
         struct.pack_into("<B", self._buf, OFF_NEXT_FOLDER_NUM_MIRROR, n & 0xFF)
+
+    def set_folder_number(self, fid: int, n: int):
+        # HOME ejects the SD members of a folder whose number here does not match
+        # SaveData's on boot (owner's console, 2026-11-30); empty folders survive.
+        struct.pack_into("<I", self._buf, OFF_FOLDER_NUM + fid * 4, n)
 
     def free_folder_ids(self) -> list[int]:
         """fids with pos < 0 and NO active NAND entry pointing at them.

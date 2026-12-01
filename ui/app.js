@@ -647,7 +647,7 @@ function syncScreen() {
 // Button labels live here because instruction text refers to them by name. A
 // literal in prose plus a different literal on the button is how the wizard grew
 // a "press Verify below" under a button that said DONE.
-const VERSION = "v1.4.0";
+const VERSION = "v1.4.1";
 
 const BTN_IMPORT = "Import layout from SD";
 const BTN_EXPORT_FILE = "Export to file";
@@ -688,7 +688,7 @@ const LAYOUT_TRANSFER_PAGE = { title: "Copying a layout to another console",
     4. Put the new console's card in the PC, press ${BTN_IMPORT}, then ${BTN_IMPORT_FILE}, and pick the file. Read the report.<br>
     5. Check the layout in GRID, then press WRITE.<br>
     6. If the SYNC tab shows a pending inject, run 3DSort_inject on the new console. Otherwise there is nothing to inject.<br>
-    7. Boot the HOME menu and check the folders. If a new folder is empty, repeat steps 3 to 6 with the same file: the folder exists now, so only its titles have to move.<br><br>
+    7. Boot the HOME menu and check the folders and their titles.<br><br>
     <b>The inject stops at line 7, sha does not match</b>: usually the HOME menu booted after the dump. Nothing was written to the NAND. Run 3DSort_dump again, press ${BTN_CANCEL_INJECT} on the SYNC tab, then repeat from step 4.<br><br>
     <b>What is not copied</b>: badges, themes, save data and the games themselves. Badges already placed on the new console keep their cells.` };
 

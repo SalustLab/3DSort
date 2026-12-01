@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from core.launcher import (FOLDERS, Launcher, OFF_CART_POS, OFF_FOLDER,
-                           OFF_FOLDER_NAME, OFF_FOLDER_POS, OFF_FOLDER_ROWS,
+                           OFF_FOLDER_NAME, OFF_FOLDER_NUM, OFF_FOLDER_POS, OFF_FOLDER_ROWS,
                            OFF_NEXT_FOLDER_NUM, OFF_NEXT_FOLDER_NUM_MIRROR,
                            OFF_POS, OFF_TID, SIZE, SLOTS, parse)
 
@@ -91,6 +91,7 @@ def test_mutations_touch_only_their_arrays():
         (lambda l: l.set_next_folder_number(3),
          set(range(OFF_NEXT_FOLDER_NUM, OFF_NEXT_FOLDER_NUM + 4)) |
          {OFF_NEXT_FOLDER_NUM_MIRROR}),
+        (lambda l: l.set_folder_number(1, 5), range(OFF_FOLDER_NUM + 4, OFF_FOLDER_NUM + 8)),
     ]
     for mutate, allowed in cases:
         ln = Launcher(raw)

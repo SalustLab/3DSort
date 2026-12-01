@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from app import MOCK_CART_POS, build_api
-from core.launcher import Launcher
+from core.launcher import OFF_FOLDER_NUM as LN_OFF_FOLDER_NUM, Launcher
 from core.savedata import OFF_FOLDER_NUM
 
 H_AND_S = "n:4"    # Health & Safety, inside folder 0 (pos 0)
@@ -157,6 +157,7 @@ def test_write_mirrors_folder_baptism_number_and_counter():
     sd3 = Path(api.sd_root) / "3DSort"
     payload = sd3 / "homemenu_save_new.bin"
     assert Launcher(payload.read_bytes()).next_folder_number == 3
+    assert struct.unpack_from("<I", payload_launcher(api), LN_OFF_FOLDER_NUM + 1 * 4)[0] == 2
     # close the inject cycle and delete the folder: fields become orphaned
     (sd3 / "inject_done.sha").write_bytes(hashlib.sha256(payload.read_bytes()).digest())
     api.verify_inject()
@@ -168,6 +169,32 @@ def test_write_mirrors_folder_baptism_number_and_counter():
     sd_out = (api.workdir / "extract" / "user" / "SaveData.dat").read_bytes()
     assert struct.unpack_from("<I", sd_out, OFF_FOLDER_NUM + 1 * 4)[0] == 2
     assert Launcher(payload.read_bytes()).next_folder_number == 3
+
+
+def payload_launcher(api):
+    """Launcher.dat as injected (FakeSave3ds keeps it beside the payload container)."""
+    return (api.workdir / "launcher_write" / "Launcher.dat").read_bytes()
+
+
+def test_new_filled_folders_get_the_same_number_in_launcher_and_savedata():
+    # 2026-11-30, owner's USA console: a folder created and filled in one write came
+    # back empty. HOME keeps each folder's number in BOTH saves (SaveData u32[60]
+    # @0x12C8, Launcher u32[60] @0x1D58); on boot it ejected the SD members of the
+    # folder whose Launcher number was missing and zeroed the SaveData one.
+    api = build_api(mock=True)
+    st = api.get_state()
+    games = [i["key"] for i in st["items"] if i["folder"] == -1][:2]
+    api.folder_create("A")  # fid 1, number 2 (mock counter = 2)
+    api.folder_create("B")  # fid 2, number 3
+    api.set_folder(games[0], 1)
+    api.set_folder(games[1], 2)
+    assert "error" not in api.write_sd()
+    sd_out = (api.workdir / "extract" / "user" / "SaveData.dat").read_bytes()
+    ln_out = payload_launcher(api)
+    for fid, n in ((1, 2), (2, 3)):
+        assert struct.unpack_from("<I", sd_out, OFF_FOLDER_NUM + fid * 4)[0] == n
+        assert struct.unpack_from("<I", ln_out, LN_OFF_FOLDER_NUM + fid * 4)[0] == n
+    assert Launcher(ln_out).next_folder_number == 4
 
 
 def test_status0_game_visible_and_position_protected():
