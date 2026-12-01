@@ -320,6 +320,54 @@ def test_failure_at_each_write_stage_is_recoverable(badge_api, monkeypatch, phas
     assert "error" in api.cancel_inject()
 
 
+@pytest.mark.parametrize("failures,winerror,succeeds,attempts", [
+    (1, 145, True, 2),
+    (3, 145, False, 3),
+    (1, 5, False, 1),
+])
+def test_recovery_handles_badge_cache_cleanup_errors(
+        badge_api, monkeypatch, failures, winerror, succeeds, attempts):
+    import shutil
+    api = badge_api
+    api.place_badge(0, -1, 20)
+    original_extract = api.save3ds.extract
+
+    def corrupt_verification(eid, root, dest):
+        original_extract(eid, root, dest)
+        if Path(dest).name == "verify_badges":
+            (Path(dest) / "user" / "BadgeMngFile.dat").write_bytes(b"corrupt")
+
+    monkeypatch.setattr(api.save3ds, "extract", corrupt_verification)
+    assert "Verification failed" in api.write_sd()["error"]
+    monkeypatch.setattr(api.save3ds, "extract", original_extract)
+    original_rmtree = shutil.rmtree
+    cache = api.workdir / "badges"
+    calls = 0
+
+    def interrupted_cleanup(path, *args, **kwargs):
+        nonlocal calls
+        if Path(path) == cache:
+            calls += 1
+            if calls <= failures:
+                # rmtree may already have removed files before rmdir fails.
+                (cache / "user" / "BadgeData.dat").unlink(missing_ok=True)
+                error = OSError("synthetic cache cleanup failure")
+                error.winerror = winerror
+                raise error
+        return original_rmtree(path, *args, **kwargs)
+
+    monkeypatch.setattr(shutil, "rmtree", interrupted_cleanup)
+    state = api.recover_write("complete")
+    assert calls == attempts
+    if succeeds:
+        assert "error" not in state, state
+        assert not state["recovery"] and not state["staged"]
+        assert [(b["folder"], b["pos"]) for b in state["badges"]["placed"]] == [(-1, 20)]
+    else:
+        assert "synthetic cache cleanup failure" in state["error"]
+        assert api.get_state()["recovery"] and api.get_state()["staged"]
+
+
 def test_badge_extdata_without_files_is_an_empty_collection_not_a_lock():
     """Hardware-observed (GYTB opened once without a badges folder): the badge
     extdata exists with icon + boss/ + an EMPTY user/. That is not a collection

@@ -2,6 +2,7 @@
 import copy
 import hashlib
 import shutil
+import time
 from pathlib import Path
 from collections import Counter
 from functools import cmp_to_key
@@ -25,7 +26,15 @@ class LayoutApi:
         self._badge_present = present
         dest = self.workdir / "badges"
         if dest.exists():
-            shutil.rmtree(dest)
+            # Windows can transiently report a nonempty directory during cleanup.
+            for attempt in range(3):
+                try:
+                    shutil.rmtree(dest)
+                    break
+                except OSError as exc:
+                    if getattr(exc, "winerror", None) != 145 or attempt == 2:
+                        raise
+                    time.sleep(0.05)
         if not present:
             return
         try:
