@@ -104,9 +104,11 @@ class Launcher:
         struct.pack_into("<B", self._buf, OFF_FOLDER_ROWS + fid, rows)
 
     def set_folder_name(self, fid: int, name: str):
+        # An empty name is valid: the console lets a folder go unnamed and
+        # stores it as all NULs, so rewriting it unchanged must work.
         raw = name.encode("utf-16-le")
-        if not name or len(raw) > NAME_MAX_PAYLOAD:
-            raise ValueError(f"invalid folder name (1..16 characters): {name!r}")
+        if len(raw) > NAME_MAX_PAYLOAD:
+            raise ValueError(f"invalid folder name (up to 16 characters): {name!r}")
         field = raw + b"\x00" * (NAME_BYTES - len(raw))
         self._buf[OFF_FOLDER_NAME + fid * NAME_BYTES:
                   OFF_FOLDER_NAME + (fid + 1) * NAME_BYTES] = field

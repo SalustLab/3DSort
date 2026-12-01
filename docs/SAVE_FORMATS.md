@@ -32,8 +32,8 @@ Game Card position is u16 @0x2. Folder counter is u32 @0xD80 with mirror
 @0xD85. Folder numbers are u32[60] @0x1D58, fid-indexed, holding the same value
 as SaveData @0x12C8: on boot HOME ejects the SD members of a folder whose two
 numbers differ and zeroes the SaveData one (2026-11-30). Preserve unknown tail
-and volatile state. Folder names permit 16
-UTF-16 units plus terminator. Definitions belong to Launcher, not SaveData.
+and volatile state. Folder names permit 16 UTF-16 units plus terminator;
+an empty name (unnamed folder) is valid. Definitions belong to Launcher, not SaveData.
 
 Cache.dat has an 8-byte header and 16-byte records indexing CacheD.dat.
 CacheD entries are 0x36C0-byte SMDH records, or TWL headers with NDS banner
