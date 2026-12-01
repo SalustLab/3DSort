@@ -14,7 +14,7 @@ has a tail 0xF0 shorter. Other sizes/versions fail closed.
 | 0xB48 | 360 status bytes; never use as active-title filter |
 | 0xCB0 | 360 s16 positions |
 | 0xF80 | 360 s8 folders; -1 = HOME |
-| 0x12C8 | 60 u32 folder baptism numbers |
+| 0x12C8 | 60 u32 folder baptism numbers; mirrored in Launcher @0x1D58 |
 | 0x13B8 | theme/shuffle tail |
 
 Active means nonzero/non-FFFFFFFFFFFFFFFF title ID and nonnegative position.
@@ -29,7 +29,10 @@ Launcher accepts at least 0x2490 bytes; historically observed USA 11.17 size
 is 0x2558. Known arrays: tids @0x8, positions @0xD9A, folders @0x106A;
 folder positions @0x11DC, rows @0x1434, names @0x1560 (0x22 bytes each).
 Game Card position is u16 @0x2. Folder counter is u32 @0xD80 with mirror
-@0xD85. Preserve unknown tail and volatile state. Folder names permit 16
+@0xD85. Folder numbers are u32[60] @0x1D58, fid-indexed, holding the same value
+as SaveData @0x12C8: on boot HOME ejects the SD members of a folder whose two
+numbers differ and zeroes the SaveData one (2026-11-30). Preserve unknown tail
+and volatile state. Folder names permit 16
 UTF-16 units plus terminator. Definitions belong to Launcher, not SaveData.
 
 Cache.dat has an 8-byte header and 16-byte records indexing CacheD.dat.

@@ -741,9 +741,13 @@ class Api(LayoutApi, WriteApi):
             ln.set_folder_pos(fid, d["pos"])
         for fid in baseline_fids - set(st["folder_defs"]):
             ln.delete_folder(fid)
-        new_fids = set(st["folder_defs"]) - baseline_fids
+        new_fids = sorted(set(st["folder_defs"]) - baseline_fids)
         if new_fids:
-            ln.set_next_folder_number(ln.next_folder_number + len(new_fids))
+            # same numbers as write_sd puts in the SaveData: counter, counter + 1, ...
+            n0 = ln.next_folder_number
+            for i, fid in enumerate(new_fids):
+                ln.set_folder_number(fid, n0 + i)
+            ln.set_next_folder_number(n0 + len(new_fids))
         ln.set_cart_pos(st["cart_pos"])
         ln.validate(active_sd_refs=set(st["folders"].values()))
         (out / "Launcher.dat").write_bytes(ln.serialize())
