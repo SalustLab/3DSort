@@ -84,6 +84,21 @@ body{margin:0;background:var(--bg);font-family:'Nunito',system-ui,sans-serif;col
 .modal-bg{position:fixed;inset:0;background:rgba(74,63,53,.4);display:grid;place-items:center;z-index:50}
 .modal{width:420px;background:var(--card);border-radius:16px;padding:24px;box-shadow:0 20px 60px rgba(74,63,53,.4);display:flex;flex-direction:column;gap:12px}
 .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);font-weight:800;font-size:13px;padding:11px 22px;border-radius:999px;box-shadow:0 8px 24px rgba(74,63,53,.35);z-index:60}
+.upnote{position:fixed;right:20px;bottom:20px;width:max-content;max-width:340px;background:var(--ink);color:var(--bg);border-radius:14px;padding:12px 14px;box-shadow:0 8px 24px rgba(74,63,53,.35);z-index:55;opacity:.88;font-size:12.5px;display:flex;flex-direction:column;gap:8px;transition:opacity .2s}
+.upnote.fade{animation:upfade 10s linear forwards}
+.upnote:hover,.upnote:focus-within{opacity:1!important;animation-play-state:paused}
+@keyframes upfade{0%,40%{opacity:.88}100%{opacity:0}}
+.uphead{display:flex;align-items:center;gap:10px}
+.uptext{font-weight:800;flex:1}
+#upClose{font:inherit;font-size:20px;line-height:1;width:28px;height:28px;margin:-6px -6px -6px 0;border:none;border-radius:8px;background:transparent;color:var(--bg);cursor:pointer;opacity:.75}
+#upClose:hover{opacity:1;background:rgba(255,255,255,.12)}
+#upClose:focus-visible{outline:2px solid var(--bg);outline-offset:1px}
+.upbtns{display:flex;gap:6px}
+.upbtns button{font:inherit;font-weight:800;font-size:12px;border:none;border-radius:8px;padding:5px 12px;cursor:pointer;background:var(--card);color:var(--ink)}
+.upbtns button:first-child{background:var(--red);color:#fff}
+.upbtns button:focus-visible{outline:2px solid var(--bg);outline-offset:2px}
+.upnotes{max-height:180px;overflow:auto;white-space:pre-wrap;font-weight:600;line-height:1.45;opacity:.9}
+@media(prefers-reduced-motion:reduce){.upnote.fade{animation-duration:20s;animation-timing-function:steps(1,end)}}
 .crumb{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:var(--mut)}
 .crumb span.link{cursor:pointer}.crumb span.link:hover{color:var(--red)}
 .setrow{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -124,6 +139,7 @@ body{margin:0;background:var(--bg);font-family:'Nunito',system-ui,sans-serif;col
 <div class="screen" id="screen"></div>
 <div id="modal"></div>
 <div id="toast"></div>
+<div id="updateNote"></div>
 <script>
 // Boot guard. ES5 on purpose: it must run where app.js cannot even parse.
 // Without the WebView2 runtime pywebview silently falls back to MSHTML (IE11),

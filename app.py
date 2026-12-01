@@ -10,6 +10,7 @@ Usage:
 import copy
 import hashlib
 import json
+import os
 import struct
 import sys
 import tempfile
@@ -32,6 +33,7 @@ from core.sort_presets import Presets, validate as validate_sort_preset
 from core import badges, layout
 from core.layout_api import LayoutApi
 from core.write_api import WriteApi
+from core.updater import Updater, cleanup as cleanup_update
 
 ROOT = Path(__file__).parent
 UI = ROOT / "ui"
@@ -97,6 +99,8 @@ class Api(LayoutApi, WriteApi):
         self._badge_writable = False
         self._badge_source = None
         self._badge_sources = {}
+        self.updater = Updater()
+        self.update_mode = "manual"   # "manual" | "auto"; build_api loads it from settings
 
     def list_sort_presets(self):
         return self._sort_presets.library()
@@ -435,6 +439,8 @@ class Api(LayoutApi, WriteApi):
             "badges": self._badge_state(st),
             "recovery": self._recovery_info(),
             "layoutErrors": layout.issues(st, self._unknown_holes),
+            "version": self.updater.current,
+            "updateMode": self.update_mode,
         }
 
     def get_setup_state(self):
@@ -902,7 +908,42 @@ class Api(LayoutApi, WriteApi):
         sp.write_text(json.dumps({
             "sd_root": str(self.sd_root) if self.sd_root else None,
             "backups_dir": str(self.backups.root),
-            "region_by_id0": self._region_choices}), encoding="utf-8")
+            "region_by_id0": self._region_choices,
+            "update_mode": self.update_mode}), encoding="utf-8")
+
+    # ---- updates ------------------------------------------------------------
+    # shortcut: check_update holds the API lock for up to the 5 s network timeout;
+    # move it off the lock if slow networks make the UI stall at startup.
+    def check_update(self):
+        return self.updater.check()
+
+    def start_update(self):
+        return self.updater.start()
+
+    def update_status(self):
+        return self.updater.status()
+
+    def install_update(self):
+        # Under the API lock, so never in the middle of an SD write. Staged edits
+        # live only in memory: a restart would silently drop them.
+        if self.staging is not None and self.staging.staged:
+            return {"error": "Write or discard the staged changes before updating."}
+        r = self.updater.install()
+        if r.get("restarting"):
+            threading.Timer(0.5, os._exit, [0]).start()  # let the reply reach the UI
+        return r
+
+    def open_release_page(self):
+        import webbrowser
+        webbrowser.open(self.updater.url)  # only the URL GitHub returned, never one from the UI
+        return {}
+
+    def set_update_mode(self, mode):
+        if mode not in ("manual", "auto"):
+            return {"error": f"Unknown update mode: {mode}"}
+        self.update_mode = mode
+        self._save_settings()
+        return {"updateMode": mode}
 
     def list_drives(self):
         roots = [str(p) for p in list_3ds_roots()]
@@ -1302,12 +1343,15 @@ def build_api(mock: bool, sd_root: Path | None = None,
     def key(name):  # local fallback; at runtime the SD takes precedence (_resolve_keys)
         cands = (sandbox_keys / name, APP_DIR / name)
         return next((p for p in cands if p.exists()), cands[0])
-    return Api(
+    api = Api(
         Save3ds(ROOT / "tools" / "save3ds" / SAVE3DS_NAME,
                 key("boot9.bin"), key("movable.sed")),
         sd_root, workdir, Backups(backups_root), launcher=launcher,
         container=container,
         region_choices=settings.get("region_by_id0") or {})
+    if settings.get("update_mode") in ("manual", "auto"):
+        api.update_mode = settings["update_mode"]
+    return api
 
 
 def serve(api: Api, port: int):
@@ -1376,6 +1420,8 @@ def main():
     args = sys.argv[1:]
     if "--selftest" in args:
         sys.exit(selftest())
+    if getattr(sys, "frozen", False):
+        cleanup_update(Updater().root)  # leftovers of a previous self-update
     sd = Path(args[args.index("--sd") + 1]) if "--sd" in args else None
     api = build_api(mock="--mock" in args, sd_root=sd,
                     no_launcher="--no-launcher" in args, mock_badges="--mock-badges" in args)

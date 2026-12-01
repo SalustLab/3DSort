@@ -53,6 +53,9 @@ for Linux. No installer, no Python.
 - Undo, redo and reset. Nothing touches the card until you hit WRITE and
   confirm, and every write takes an automatic, restorable backup first
 - Unwraps gift-boxed icons and keeps your HOME menu theme on every write
+- Updates itself: on startup a small notice offers each new release, with its
+  changelog. Turn on automatic install in Settings. Downloads are checked
+  against the release's SHA-256 before anything is replaced
 
 ![Decorate folder: pick a badge by its image as the icon of a folder](docs/images/badges.png)
 
@@ -130,6 +133,9 @@ anything ever writes to a real SD card. `node tools/test_spatial_ui.cjs` and
   (`sudo apt install gir1.2-webkit2-4.1 libwebkit2gtk-4.1-0`). From source:
   `pip install pywebview[gtk]` and a save3ds built with
   `bash tools/build_save3ds_macos.sh`. See [docs/LINUX_TESTING.md](docs/LINUX_TESTING.md)
+- **Releases:** bump `VERSION` in `core/updater.py` and keep the asset names
+  (`3DSort-vX.Y.Z-win64.zip`, `-macos-arm64.zip`, `-linux-x86_64.tar.gz`): the
+  in-app updater finds them by these suffixes
 
 ## How it works
 

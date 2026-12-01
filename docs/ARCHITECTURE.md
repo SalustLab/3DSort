@@ -29,3 +29,9 @@ Native pitfalls retained from main CLAUDE.md sections 7 and 12:
 Platform procedures: [Linux](LINUX_TESTING.md), [macOS](MACOS_TESTING.md).
 Do not accept contributor-built native helpers into the repository: helpers
 receive console keys. Use the pinned source build and existing release workflows.
+
+Self-update lives in `core/updater.py`: GitHub `releases/latest`, the asset
+matching this platform, sha256 `digest` check, `--selftest` of the new build,
+then a rename swap of the install root (exe, onedir folder or `.app`). Only
+frozen builds install; `install_update` refuses while changes are staged,
+because staging lives in memory and a restart would drop it.
