@@ -21,7 +21,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-VERSION = "v1.4.1"
+VERSION = "v1.4.2"
 REPO = "SalustLab/3DSort"
 LATEST_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
 UPDATE_DIR = ".3dsort-update"
