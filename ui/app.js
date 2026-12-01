@@ -474,7 +474,7 @@ function statusBar() {
     <span class="chipbtn" id="resetBtn" title="Discard all staged changes (each recoverable with redo)">✕ RESET</span>
     ${S.pendingInject ? `<span class="dot" style="color:var(--red);font-size:10px">NAND INJECT PENDING</span>` : ""}
     <span style="flex:1"></span>
-    <span>${S.items.length} TITLES · ${(S.system || []).filter(s => !s.hole).length} SYSTEM · ${folderIds().length} FOLDERS · ${VERSION}</span>
+    <span>${S.items.length} TITLES · ${(S.system || []).filter(s => !s.hole).length} SYSTEM · ${folderIds().length} FOLDERS · ${esc(S.version)}</span>
   </div>`;
 }
 
@@ -647,8 +647,6 @@ function syncScreen() {
 // Button labels live here because instruction text refers to them by name. A
 // literal in prose plus a different literal on the button is how the wizard grew
 // a "press Verify below" under a button that said DONE.
-const VERSION = "v1.4.1";
-
 const BTN_IMPORT = "Import layout from SD";
 const BTN_EXPORT_FILE = "Export to file";
 const BTN_IMPORT_FILE = "Import from file";
@@ -734,11 +732,15 @@ function settingsScreen() {
       <div class="toggle ${P.showLabels ? "on" : ""}" id="labelsToggle"><div></div></div>
     </div>
     <div class="card setrow">
+      <div><div style="font-weight:800;font-size:13.5px">Install updates automatically</div><div style="font-size:11.5px;color:var(--mut);font-weight:700">when off, a notice offers each new version on startup</div></div>
+      <div class="toggle ${S.updateMode === "auto" ? "on" : ""}" id="autoUpdateToggle"><div></div></div>
+    </div>
+    <div class="card setrow">
       <div><div style="font-weight:800;font-size:13.5px">Setup guide</div><div style="font-size:11.5px;color:var(--mut);font-weight:700">how to dump the console data, step by step</div></div>
       <div class="chipbtn" id="setupGuideBtn" style="border-width:1.5px;border-radius:8px;padding:6px 14px;font-size:12.5px;font-weight:800">Open…</div>
     </div>
     <div class="dot" style="margin-top:auto;display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--mut);padding-top:12px;border-top:1px solid var(--line)">
-      <span>3DSORT ${VERSION}</span>
+      <span>3DSORT ${esc(S.version)}</span>
       <span class="chipbtn" id="checkUpdates" style="padding:5px 10px;background:var(--card)">CHECK FOR UPDATES</span>
     </div>
   </div>`;
@@ -979,7 +981,11 @@ function bind() {
   if ($("autoBackupToggle")) $("autoBackupToggle").onclick = () => toast("Always on (safety rule)");
   if ($("confirmToggle")) $("confirmToggle").onclick = () => toast("Always on (safety rule)");
   if ($("labelsToggle")) $("labelsToggle").onclick = () => { P.showLabels = !P.showLabels; savePrefs(); render(); };
-  if ($("checkUpdates")) $("checkUpdates").onclick = () => toast("You're on the latest version");
+  if ($("checkUpdates")) $("checkUpdates").onclick = () => checkUpdates(false);
+  if ($("autoUpdateToggle")) $("autoUpdateToggle").onclick = async () => {
+    const r = await call("set_update_mode", [S.updateMode === "auto" ? "manual" : "auto"]);
+    if (r) { S.updateMode = r.updateMode; render(); }
+  };
 
   // Selection follows console cell order (down a column, then across).
   syncSelection();
@@ -1255,6 +1261,63 @@ async function wizAdvance() {
   renderWizard(setup.stage, setup.detail);
 }
 
+// ---- updates ----------------------------------------------------------------
+// Non-modal corner notice: fades out on its own, hover pauses the fade.
+let upd = null;  // last check_update result
+function updateNote(msg, buttons, fade) {
+  const el = document.getElementById("updateNote");
+  if (!msg) { el.innerHTML = ""; return; }
+  el.innerHTML = `<div class="upnote${fade ? " fade" : ""}" role="status">
+    <div class="uphead"><span class="uptext">${esc(msg)}</span>${buttons ? '<button id="upClose" aria-label="Dismiss">×</button>' : ""}</div>
+    ${buttons ? `<div class="upbtns">${buttons}</div>` : ""}
+    <div id="upNotes" class="upnotes hidden">${esc((upd && upd.notes) || "")}</div>
+  </div>`;
+  const card = el.firstElementChild;
+  card.onanimationend = () => updateNote("");
+  const $ = id => document.getElementById(id);
+  if ($("upClose")) $("upClose").onclick = () => updateNote("");
+  if ($("upGo")) $("upGo").onclick = runUpdate;
+  if ($("upRestart")) $("upRestart").onclick = installUpdate;
+  if ($("upLog")) $("upLog").onclick = () => {
+    card.classList.remove("fade");  // reading the changelog keeps the notice up
+    $("upNotes").classList.toggle("hidden");
+  };
+}
+
+async function checkUpdates(startup) {
+  const r = await callRaw("check_update");
+  if (!r || r.error) { if (!startup) toast((r && r.error) || "Update check failed"); return; }
+  upd = r;
+  if (!r.newer) { if (!startup) toast(`You're on the latest version (${r.current})`); return; }
+  if (startup && S.updateMode === "auto" && r.canInstall && !S.staged.length) return runUpdate();
+  updateNote(`3DSort ${r.latest} is available`,
+    '<button id="upGo">Update</button><button id="upLog">Changelog</button>', true);
+}
+
+async function runUpdate() {
+  if (!upd.canInstall) return call("open_release_page");  // source runs, read-only installs
+  if (!await call("start_update")) return;
+  const poll = async () => {
+    const st = await callRaw("update_status");
+    if (st && st.state === "downloading") {
+      updateNote(`Downloading ${upd.latest}… ${Math.round(st.progress * 100)}%`, "", false);
+      return setTimeout(poll, 500);
+    }
+    if (!st || st.state !== "ready") { updateNote(""); return toast((st && st.error) || "Update failed"); }
+    if (S && S.staged.length) {
+      return updateNote(`${upd.latest} is ready. Write or discard the staged changes, then restart`,
+        '<button id="upRestart">Restart</button>', false);
+    }
+    installUpdate();
+  };
+  poll();
+}
+
+async function installUpdate() {
+  updateNote(`Restarting into ${upd.latest}…`, "", false);
+  if (!await call("install_update")) updateNote(`${upd.latest} is ready`, '<button id="upRestart">Restart</button>', false);
+}
+
 // ---- boot -------------------------------------------------------------------
 async function enterApp() {
   presetLibrary = await call("list_sort_presets") || {presets: [], warning: "Preset library unavailable"};
@@ -1262,6 +1325,8 @@ async function enterApp() {
   if (!S) return;
   wizChrome(false);
   render();
+  // --serve is dev/tests: no network on startup there; Settings still checks.
+  if (!window.SERVE_MODE) checkUpdates(true);
 }
 
 async function boot() {
