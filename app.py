@@ -119,6 +119,8 @@ class Api(LayoutApi, WriteApi):
     # ---- lifecycle -------------------------------------------------
     def import_sd(self):
         """(Re)reads the SD layout into the workdir and resets the staging."""
+        self.console = None
+        self._candidates = []
         if self.sd_root is None:
             self.sd_root = find_sd_drive()
         elif not (Path(self.sd_root) / "Nintendo 3DS").is_dir():
@@ -958,6 +960,7 @@ class Api(LayoutApi, WriteApi):
             return {"error": f"No 'Nintendo 3DS' folder found in {path}"}
         self.sd_root = p
         self.console = None
+        self._candidates = []
         self._save_settings()
         return self.import_sd()  # re-derives console, keys, container, receipt
 
@@ -1007,6 +1010,10 @@ class Api(LayoutApi, WriteApi):
         published payload describe titles and positions in the OTHER layout."""
         if self.sd_root is None:
             return {"error": "3DS SD card not found"}
+        if not self._candidates:
+            self._candidates = find_consoles(self.sd_root,
+                                             prefer_id0=self._sd_movable_id0())
+        self._adopt_legacy_pending()
         if self._pending_inject_info():
             return {"error": "A NAND inject is still pending for this card. Run "
                              "3DSort_inject in GodMode9 (or verify it on the SYNC "
@@ -1014,15 +1021,12 @@ class Api(LayoutApi, WriteApi):
         if self._recovery_info():
             return {"error": "Recover the interrupted write before changing the "
                              "HOME menu region."}
-        if not self._candidates:
-            self._candidates = find_consoles(self.sd_root,
-                                             prefer_id0=self._sd_movable_id0())
         id0 = self._candidates[0].id0
         hit = next((c for c in self._candidates
                     if c.id0 == id0 and c.region == region), None)
         if hit is None:
             return {"error": f"No {region} HOME menu layout on this card."}
-        staged = len(self.staging.state["staged"]) if self.staging else 0
+        staged = len(self.staging.staged) if self.staging else 0
         if staged and not force:
             return {"error": f"{staged} staged change(s) would be discarded: they "
                              f"describe the current layout, not the "
