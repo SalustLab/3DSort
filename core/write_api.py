@@ -165,7 +165,7 @@ class WriteApi:
                 if not p.is_file():
                     continue
                 rel = p.relative_to(tx / "payload").as_posix()
-                target = self.workdir / rel if rel == "pending_inject.json" else Path(self.sd_root) / rel
+                target = self._pending_path() if rel == "pending_inject.json" else Path(self.sd_root) / rel
                 old = tx / "old_payload" / rel
                 if target.exists():
                     old.parent.mkdir(parents=True, exist_ok=True)
@@ -201,6 +201,13 @@ class WriteApi:
                 src = tx / ("payload" if action == "complete" else "old_payload") / rel
                 if hashes[side] is not None and (not src.exists() or digest(src) != hashes[side]):
                     raise ValueError("Recovery payload changed. Keep the saved backup.")
+            # A v1.4.1 journal snapshots the global marker. Its exact hash,
+            # unlike the current SD payload during a partial publish, proves
+            # whether that legacy marker belongs to this transaction.
+            legacy = self._legacy_pending_path()
+            marker_hashes = j["files"].get("pending_inject.json", {})
+            legacy_sha = digest(legacy) if legacy.is_file() else None
+            owns_legacy = legacy_sha is not None and legacy_sha in marker_hashes.values()
             j.update(phase=action, error=None)
             self._save_journal(j)
             for name, eid in j["sources"].items():
@@ -216,7 +223,7 @@ class WriteApi:
             # Marker last: a pending injection is advertised only after its files exist.
             for rel in sorted(j["files"], key=lambda r: r == "pending_inject.json"):
                 hashes = j["files"][rel]
-                target = self.workdir / rel if rel == "pending_inject.json" else Path(self.sd_root) / rel
+                target = self._pending_path() if rel == "pending_inject.json" else Path(self.sd_root) / rel
                 if hashes[side] is None:
                     target.unlink(missing_ok=True)
                 else:
@@ -225,6 +232,8 @@ class WriteApi:
                     shutil.copy2(source, target)
                     if digest(target) != hashes[side]:
                         raise ValueError("Payload verification failed.")
+            if owns_legacy and legacy.is_file() and digest(legacy) == legacy_sha:
+                legacy.unlink()
             for name, dest in (("home", "extract"), ("badges", "badges")):
                 if name in j["sources"]:
                     shutil.copytree(tx / f"{side}_{name}", self.workdir / dest, dirs_exist_ok=True)

@@ -169,6 +169,35 @@ def test_set_region_refused_while_an_inject_is_pending(tmp_path):
     assert api._region_choices == {}
 
 
+@pytest.mark.parametrize("legacy", [False, True])
+def test_set_region_before_import_respects_pending(tmp_path, legacy):
+    import hashlib
+    sd = two_region_sd(tmp_path)
+    api = api_for(sd, tmp_path)
+    payload = b"synthetic pending payload"
+    (sd / "3DSort" / "homemenu_save_new.bin").write_bytes(payload)
+    marker = (api.workdir / "pending_inject.json" if legacy else
+              api.workdir / "pending_inject" / f"{ID0}_{'b' * 32}.json")
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text(json.dumps({"sha": hashlib.sha256(payload).hexdigest()}))
+    result = api.set_region("JPN", force=True)
+    assert "inject" in result["error"].lower()
+    assert api._region_choices == {}
+    assert api.console is None
+
+
+def test_set_region_preserves_staged_edits_guard():
+    from app import build_api
+    api = build_api(mock=True)
+    api.get_state()
+    api.swap_items("g:0", "g:1")
+    result = api.set_region("USA")
+    assert result["needsConfirm"] is True
+    assert "1 staged change" in result["error"]
+    assert len(api.staging.staged) == 1
+    assert "error" not in api.set_region("USA", force=True)
+
+
 def test_setup_stage_is_pick_region(tmp_path):
     api = api_for(two_region_sd(tmp_path), tmp_path)
     assert api.get_setup_state()["stage"] == "pick_region"
